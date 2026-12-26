@@ -1,5 +1,6 @@
 import 'package:cafe_app/feature/menu/presentation/screens/menu_screen.dart';
 import 'package:cafe_app/feature/profile/presenation/login_screen.dart';
+import 'package:cafe_app/feature/staff/presentation/barista_responsibilities_screen.dart';
 import 'package:cafe_app/screens/splash_screen.dart';
 import 'package:get/get.dart';
 
@@ -17,6 +18,7 @@ class RouteManagement {
   static String menu = '/menu';
   static String login = '/login';
   static String notification = '/notification';
+  static String baristaResponsibilities = '/barista-responsibilities';
 
   static final List<GetPage> routes = [
     GetPage(name: splashScreen, page: () => const SplashScreen()),
@@ -24,6 +26,10 @@ class RouteManagement {
     GetPage(name: menu, page: () => MenuScreen()),
     GetPage(name: login, page: () => LoginScreen()),
     GetPage(name: notification, page: () => NotificationScreen()),
+    GetPage(
+      name: baristaResponsibilities,
+      page: () => const BaristaResponsibilitiesScreen(),
+    ),
     GetPage(
       name: '/transaction-detail',
       page: () {

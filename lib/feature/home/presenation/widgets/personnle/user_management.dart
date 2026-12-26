@@ -2,9 +2,11 @@ import 'dart:ui';
 
 import 'package:cafe_app/muck_models/personnle_model.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../../core/constants/app_colors.dart';
-import '../../screen/personnle/personnle_management.dart';
+import '../../../../staff/presentation/barista_responsibilities_screen.dart';
+import '../../../../staff/presentation/staff_controller.dart';
 
 class UserInfoWidget extends StatelessWidget {
   const UserInfoWidget({super.key, required this.personnel});
@@ -119,83 +121,96 @@ class UserInfoWidget extends StatelessWidget {
 }
 
 class UserResponsibilitiesWidget extends StatelessWidget {
-  UserResponsibilitiesWidget({super.key});
-
-  final List<ResponsibilityItem> _responsibilities = [
-    ResponsibilityItem(
-      icon: Icons.local_cafe,
-      title: 'سرپرستی سالن',
-      subtitle: 'تنظیم شیفت‌ها و هماهنگی بین باریستاها در ساعات پر تردد.',
-      accent: AppColors.primaryColor,
-    ),
-    ResponsibilityItem(
-      icon: Icons.inventory_2_rounded,
-      title: 'کنترل موجودی',
-      subtitle: 'بررسی روزانه مواد اولیه و ثبت سفارش‌های تکمیلی.',
-      accent: AppColors.secondaryColor,
-    ),
-    ResponsibilityItem(
-      icon: Icons.handshake,
-      title: 'آموزش نیروهای جدید',
-      subtitle: 'برگزاری جلسات آموزشی و ارزیابی پیشرفت ماهانه.',
-      accent: AppColors.info,
-    ),
-  ];
+  const UserResponsibilitiesWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      key: const ValueKey('resp'),
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'مسئولیت‌های روزانه',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _responsibilities.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      return ResponsibilityTile(
-                        icon: _responsibilities[index].icon,
-                        title: _responsibilities[index].title,
-                        subtitle: _responsibilities[index].subtitle,
-                        accent: _responsibilities[index].accent,
-                      );
-                    },
-                  ),
-                ],
+    StaffController? controller;
+    if (Get.isRegistered<StaffController>()) {
+      controller = Get.find<StaffController>();
+    }
+
+    if (controller == null) {
+      return const GlassCard(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('سیستم مدیریت مسئولیت‌ها آماده نیست.', style: TextStyle(color: Colors.white)),
+        ),
+      );
+    }
+
+    return Obx(() {
+      controller!.taskRevision.value;
+      final tasks = controller.tasksFor('2');
+
+      return Stack(
+        key: const ValueKey('resp'),
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GlassCard(
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'مسئولیت‌های روزانه',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => Get.to(() => const BaristaResponsibilitiesScreen()),
+                          icon: const Icon(Icons.open_in_new, size: 16),
+                          label: const Text('مشاهده کامل'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (tasks.isEmpty)
+                      const Text('مسئولیتی برای امروز ثبت نشده است.', style: TextStyle(color: Colors.white70))
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: tasks.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final task = tasks[index];
+                          final isComplete = task.isCompleted;
+                          return ResponsibilityTile(
+                            icon: isComplete ? Icons.check_circle : Icons.radio_button_unchecked,
+                            title: task.responsibility.title,
+                            subtitle: 'مدت مورد انتظار: ${task.responsibility.expectedMinutes} دقیقه${isComplete ? ' | تکمیل شده' : ''}',
+                            accent: isComplete ? AppColors.success : AppColors.primaryColor,
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 120),
+            ],
+          ),
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: FloatingActionButton.extended(
+              onPressed: () => Get.to(() => const BaristaResponsibilitiesScreen()),
+              backgroundColor: AppColors.secondaryColor,
+              icon: Icon(Icons.task_alt, color: AppColors.backgroundColor),
+              label: Text(
+                'صفحه مسئولیت‌ها',
+                style: TextStyle(color: AppColors.backgroundColor, fontWeight: FontWeight.bold),
               ),
             ),
-
-            const SizedBox(height: 120),
-          ],
-        ),
-        Positioned(
-          right: 12,
-          bottom: 12,
-          child: FloatingActionButton.extended(
-            onPressed: () {},
-            backgroundColor: AppColors.secondaryColor,
-            icon: Icon(Icons.add, color: AppColors.backgroundColor),
-            label: Text(
-              'مسئولیت جدید',
-              style: TextStyle(color: AppColors.backgroundColor, fontWeight: FontWeight.bold),
-            ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 }
 
