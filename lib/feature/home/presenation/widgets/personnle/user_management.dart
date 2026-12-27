@@ -1,10 +1,10 @@
 import 'dart:ui';
 
-import 'package:cafe_app/muck_models/personnle_model.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../../core/constants/app_colors.dart';
+import '../../../../../muck_models/personnle_model.dart';
 import '../../../../staff/presentation/barista_responsibilities_screen.dart';
 import '../../../../staff/presentation/staff_controller.dart';
 
@@ -183,8 +183,8 @@ class UserResponsibilitiesWidget extends StatelessWidget {
                           final isComplete = task.isCompleted;
                           return ResponsibilityTile(
                             icon: isComplete ? Icons.check_circle : Icons.radio_button_unchecked,
-                            title: task.responsibility.title,
-                            subtitle: 'مدت مورد انتظار: ${task.responsibility.expectedMinutes} دقیقه${isComplete ? ' | تکمیل شده' : ''}',
+                            title: task.assignment.titleSnapshot,
+                            subtitle: 'مدت مورد انتظار: ${task.assignment.expectedMinutesSnapshot} دقیقه${isComplete ? ' | تکمیل شده' : ''}',
                             accent: isComplete ? AppColors.success : AppColors.primaryColor,
                           );
                         },
@@ -331,7 +331,7 @@ class TimelineItem extends StatelessWidget {
         Container(
           width: 40,
           height: 40,
-          decoration: BoxDecoration(color: const Color(0xFFD4BBA5).withOpacity(0.6), shape: BoxShape.circle),
+          decoration: BoxDecoration(color: const Color(0xFFD4BBA5).withValues(alpha: 0.6), shape: BoxShape.circle),
           child: Icon(icon, color: Colors.brown[900]),
         ),
         const SizedBox(width: 12),
@@ -406,7 +406,7 @@ class SegmentButton extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 4),
           height: 44,
           decoration: BoxDecoration(
-            color: active ? const Color(0xFFD4BBA5).withOpacity(0.18) : Colors.transparent,
+            color: active ? const Color(0xFFD4BBA5).withValues(alpha: 0.18) : Colors.transparent,
             borderRadius: BorderRadius.circular(22),
           ),
           alignment: Alignment.center,
@@ -470,7 +470,7 @@ class CalendarGrid extends StatelessWidget {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.deepOrange.withOpacity(0.25),
+                      color: Colors.deepOrange.withValues(alpha: 0.25),
                       blurRadius: 6,
                       offset: const Offset(0, 4),
                     ),
@@ -485,7 +485,7 @@ class CalendarGrid extends StatelessWidget {
             } else if (isCircle) {
               return Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD4BBA5).withOpacity(0.45),
+                  color: const Color(0xFFD4BBA5).withValues(alpha: 0.45),
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
@@ -540,8 +540,8 @@ class ResponsibilityTile extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: AppColors.cardBackground.withOpacity(0.65),
-        border: Border.all(color: accent.withOpacity(0.35)),
+        color: AppColors.cardBackground.withValues(alpha: 0.65),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
         boxShadow: [BoxShadow(color: AppColors.shadowColor, blurRadius: 12, offset: const Offset(0, 6))],
       ),
       child: Row(
@@ -550,7 +550,7 @@ class ResponsibilityTile extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: accent.withOpacity(0.2),
+              color: accent.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(icon, color: accent),
@@ -589,8 +589,8 @@ class TagChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.secondaryColor.withOpacity(0.5)),
-        color: AppColors.tertiaryColor.withOpacity(0.7),
+        border: Border.all(color: AppColors.secondaryColor.withValues(alpha: 0.5)),
+        color: AppColors.tertiaryColor.withValues(alpha: 0.7),
       ),
       child: Text(
         label,
@@ -620,11 +620,11 @@ class NoteCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
-          colors: [AppColors.tertiaryColor.withOpacity(0.85), AppColors.cardBackground.withOpacity(0.95)],
+          colors: [AppColors.tertiaryColor.withValues(alpha: 0.85), AppColors.cardBackground.withValues(alpha: 0.95)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: AppColors.secondaryColor.withOpacity(0.35)),
+        border: Border.all(color: AppColors.secondaryColor.withValues(alpha: 0.35)),
         boxShadow: [BoxShadow(color: AppColors.shadowColor, blurRadius: 10, offset: const Offset(0, 6))],
       ),
       child: Column(

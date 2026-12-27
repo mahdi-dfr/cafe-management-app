@@ -18,31 +18,33 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
-      bottomNavigationBar: CustomConfirmButton(
-          title: 'ورود به برنامه', onPressed: () {
-            Get.offAllNamed(RouteManagement.mainNavigation);
-      },
-        textColor: AppColors.backgroundColor,
-        buttonColor: AppColors.primaryColor,
-      ),
+      bottomNavigationBar: Obx(() {
+        final isLoading = _controller.isLoading.value;
+        return CustomConfirmButton(
+          title: isLoading ? 'در حال ورود...' : 'ورود به برنامه',
+          onPressed: isLoading ? () {} : () => _controller.login(),
+          textColor: AppColors.backgroundColor,
+          buttonColor: isLoading ? AppColors.grey : AppColors.primaryColor,
+        );
+      }),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         child: Column(
           children: [
             Lottie.asset(AssetsRoute.cafe2),
-            SizedBox(height: 50),
-            Text('ورود به برنامه', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),),
-            SizedBox(height: 20,),
+            const SizedBox(height: 50),
+            const Text('ورود به برنامه', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.white)),
+            const SizedBox(height: 20),
             CustomTextField(
               controller: _controller.username,
-              label: 'نام کاربری',
-              icon: Icons.person,
+              label: 'شماره موبایل',
+              icon: Icons.phone_android,
               iconColor: AppColors.primaryColor,
               fillColor: AppColors.cardBackground,
               borderColor: AppColors.primaryColor,
             ),
-            SizedBox(height: 25),
+            const SizedBox(height: 25),
             CustomTextField(
               controller: _controller.password,
               label: 'رمز عبور',

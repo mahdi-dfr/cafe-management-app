@@ -16,8 +16,9 @@ class BaristaResponsibilitiesScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
       appBar: AppBar(
-        title: const Text('مسئولیت‌های روزانه'),
+        title: const Text('مسئولیت‌های روزانه', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: AppColors.backgroundColor,
+        centerTitle: true,
       ),
       body: SafeArea(
         child: Obx(() {
@@ -63,7 +64,7 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = total == 0 ? 0.0 : completed / total;
-    final allComplete = completed == total;
+    final allComplete = completed == total && total > 0;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -101,7 +102,7 @@ class _ProgressCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      allComplete ? 'همه کارها با موفقیت انجام شد' : 'قدم‌به‌قدم شیفت خوبی بسازید',
+                      allComplete ? 'همه کارها با موفقیت انجام شد 🎉' : 'قدم‌به‌قدم شیفت خوبی بسازید',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                     ),
                   ],
@@ -144,11 +145,20 @@ class _BaristaTaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isComplete = task.isCompleted;
-    final isDelayed = task.isDelayed;
-    final statusColor = isComplete
-        ? (isDelayed ? AppColors.warning : AppColors.success)
-        : AppColors.textHint;
-    final score = task.evaluation?.originalScore;
+    final isStarted = task.isStarted;
+    final isOverdue = task.isOverdue;
+
+    Color statusColor = AppColors.textHint;
+    String statusText = 'در انتظار';
+    if (isComplete) {
+      statusColor = isOverdue ? AppColors.warning : AppColors.success;
+      statusText = 'تکمیل‌شده';
+    } else if (isStarted) {
+      statusColor = AppColors.info;
+      statusText = 'در حال انجام';
+    }
+
+    final actualMin = task.assignment.actualMinutes;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
@@ -158,9 +168,9 @@ class _BaristaTaskCard extends StatelessWidget {
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(19),
         border: Border.all(
-            color: isComplete
+          color: isComplete
               ? statusColor.withValues(alpha: 0.45)
-              : AppColors.secondaryColor.withValues(alpha: 0.10),
+              : (isStarted ? AppColors.info.withValues(alpha: 0.5) : AppColors.secondaryColor.withValues(alpha: 0.10)),
         ),
         boxShadow: [
           BoxShadow(color: AppColors.shadowColor, blurRadius: 12, offset: const Offset(0, 5)),
@@ -170,100 +180,119 @@ class _BaristaTaskCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 7),
-                child: Checkbox(
-                  value: isComplete,
-                  onChanged: isComplete ? null : (_) => _complete(context),
-                  activeColor: AppColors.primaryColor,
-                  checkColor: AppColors.backgroundColor,
-                  side: BorderSide(color: AppColors.textHint.withValues(alpha: 0.8), width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  statusText,
+                  style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        task.responsibility.title,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isComplete ? AppColors.textSecondary : Colors.white,
-                          fontSize: 15,
-                          height: 1.45,
-                          fontWeight: FontWeight.bold,
-                          decoration: isComplete ? TextDecoration.lineThrough : null,
-                          decorationColor: AppColors.textHint,
-                        ),
-                      ),
-                      if (task.responsibility.description.trim().isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          task.responsibility.description,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.textSecondary, height: 1.45, fontSize: 12),
-                        ),
-                      ],
-                    ],
+              const Spacer(),
+              if (task.evaluation != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'امتیاز: ${task.evaluation!.finalScore}/10',
+                    style: TextStyle(color: AppColors.primaryColor, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
+          Text(
+            task.assignment.titleSnapshot,
+            style: TextStyle(
+              color: isComplete ? AppColors.textSecondary : Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              decoration: isComplete ? TextDecoration.lineThrough : null,
+              decorationColor: AppColors.textHint,
+            ),
+          ),
+          if (task.assignment.descriptionSnapshot.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              task.assignment.descriptionSnapshot,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               _InfoChip(
                 icon: Icons.timer_outlined,
-                label: 'مدت مورد انتظار ${task.responsibility.expectedMinutes} دقیقه',
+                label: 'مدت مورد انتظار ${task.assignment.expectedMinutesSnapshot} دقیقه',
               ),
-              if (isComplete)
+              if (actualMin != null)
                 _InfoChip(
-                  icon: Icons.check_circle_outline_rounded,
-                  label: 'تکمیل ${_formatTime(task.completion!.completedAt)}',
+                  icon: Icons.history_toggle_off_rounded,
+                  label: 'مدت واقعی $actualMin دقیقه',
                   color: statusColor,
-                )
-              else
-                _InfoChip(icon: Icons.radio_button_unchecked_rounded, label: 'در انتظار انجام'),
-              if (score != null)
-                _InfoChip(
-                  icon: Icons.grade_rounded,
-                  label: 'امتیاز اولیه $score/10',
-                  color: AppColors.primaryColor,
                 ),
             ],
           ),
-          if (task.completion?.explanation?.trim().isNotEmpty == true) ...[
-            const SizedBox(height: 13),
+          const SizedBox(height: 14),
+          if (!isStarted && !isComplete) ...[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  controller.startTask(task);
+                  Get.snackbar(
+                    'شروع کار',
+                    'زمان شروع مسئولیت ثبت شد.',
+                    backgroundColor: AppColors.info,
+                    colorText: Colors.white,
+                    duration: const Duration(seconds: 2),
+                  );
+                },
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('شروع کار', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.info,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ] else if (isStarted && !isComplete) ...[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _complete(context),
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text('تکمیل کار', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryColor,
+                  foregroundColor: AppColors.backgroundColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+          if (task.assignment.explanation?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.tertiaryColor,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: AppColors.secondaryColor.withValues(alpha: 0.10)),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.chat_bubble_outline_rounded, size: 17, color: AppColors.secondaryColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'توضیح شما: ${task.completion!.explanation}',
-                      style: TextStyle(color: AppColors.textSecondary, height: 1.5, fontSize: 12),
-                    ),
-                  ),
-                ],
+              child: Text(
+                'توضیح شما: ${task.assignment.explanation}',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ),
           ],
@@ -275,14 +304,17 @@ class _BaristaTaskCard extends StatelessWidget {
   Future<void> _complete(BuildContext context) async {
     if (task.isCompleted) return;
 
-    // Capture on the checkbox interaction before any optional explanation dialog.
-    final completedAt = controller.captureCompletionTime();
+    final completedAt = DateTime.now();
+    final startedAt = task.assignment.startedAt ?? completedAt.subtract(const Duration(minutes: 5));
+    final durationMin = completedAt.difference(startedAt).inMinutes;
+    final isDelayed = durationMin > task.assignment.expectedMinutesSnapshot;
+
     String? explanation;
-    if (controller.isDelayedAt(task, completedAt)) {
+    if (isDelayed) {
       final result = await Get.dialog<String>(
         _DelayExplanationDialog(
-          taskTitle: task.responsibility.title,
-          expectedMinutes: task.responsibility.expectedMinutes,
+          taskTitle: task.assignment.titleSnapshot,
+          expectedMinutes: task.assignment.expectedMinutesSnapshot,
         ),
         barrierDismissible: false,
       );
@@ -306,9 +338,6 @@ class _BaristaTaskCard extends StatelessWidget {
       );
     }
   }
-
-  String _formatTime(DateTime time) =>
-      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:${time.second.toString().padLeft(2, '0')}';
 }
 
 class _InfoChip extends StatelessWidget {
@@ -322,15 +351,15 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final chipColor = color ?? AppColors.secondaryColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: chipColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: chipColor),
+          Icon(icon, size: 14, color: chipColor),
           const SizedBox(width: 5),
           Text(
             label,
@@ -379,7 +408,7 @@ class _DelayExplanationDialogState extends State<_DelayExplanationDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'برای «${widget.taskTitle}» زمان مورد انتظار ${widget.expectedMinutes} دقیقه بود. اگر مایلید علت را برای بررسی بعدی ثبت کنید.',
+              'برای «${widget.taskTitle}» زمان مورد انتظار ${widget.expectedMinutes} دقیقه بود. اگر مایلید علت تأخیر را ثبت کنید.',
               style: TextStyle(color: AppColors.textSecondary, height: 1.5, fontSize: 13),
             ),
             const SizedBox(height: 14),
@@ -391,23 +420,13 @@ class _DelayExplanationDialogState extends State<_DelayExplanationDialog> {
               textInputAction: TextInputAction.newline,
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'مثلاً: دستگاه قهوه به نظافت بیشتری نیاز داشت.',
+                hintText: 'علت تأخیر را بنویسید (مثلاً: تراکم سفارشات)...',
                 hintStyle: TextStyle(color: AppColors.textHint, fontSize: 12),
                 filled: true,
                 fillColor: AppColors.backgroundColor,
-                counterStyle: TextStyle(color: AppColors.textHint),
                 contentPadding: const EdgeInsets.all(13),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: AppColors.secondaryColor.withValues(alpha: 0.18)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: AppColors.secondaryColor.withValues(alpha: 0.18)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: AppColors.primaryColor),
                 ),
               ),
             ),

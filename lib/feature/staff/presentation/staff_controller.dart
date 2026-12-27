@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../../core/resource/persian_date_helper.dart';
 import '../domain/entities.dart';
 import '../domain/performance_calculator.dart';
 import '../domain/staff_repository.dart';
@@ -8,36 +9,47 @@ import '../domain/use_cases.dart';
 class StaffTaskView {
   const StaffTaskView({
     required this.assignment,
-    required this.responsibility,
     this.completion,
     this.evaluation,
   });
 
   final TaskAssignment assignment;
-  final ResponsibilityDefinition responsibility;
   final TaskCompletion? completion;
   final TaskEvaluation? evaluation;
 
-  bool get isCompleted => completion != null;
-  bool get isDelayed {
-    if (!isCompleted) return false;
-    return const PerformanceCalculator().isLate(
-      expectedMinutes: responsibility.expectedMinutes,
-      assignedAt: assignment.assignedAt,
-      completedAt: completion!.completedAt,
-    );
+  bool get isStarted => assignment.isStarted;
+  bool get isCompleted => assignment.isCompleted || completion != null;
+  bool get isOverdue {
+    if (assignment.status == TaskStatus.overdue) return true;
+    if (isCompleted && assignment.startedAt != null && assignment.completedAt != null) {
+      return const PerformanceCalculator().isOverdue(
+        expectedMinutes: assignment.expectedMinutesSnapshot,
+        startedAt: assignment.startedAt!,
+        completedAt: assignment.completedAt!,
+      );
+    }
+    return false;
   }
 }
 
 class StaffController extends GetxController {
-  StaffController(this._repository, this._calculator, this._completeTaskUseCase);
+  StaffController(
+    this._repository,
+    this._calculator,
+    this._completeTaskUseCase,
+    this._startTaskUseCase,
+    this._evaluateTaskUseCase,
+  );
 
   final StaffRepository _repository;
   final PerformanceCalculator _calculator;
   final CompleteTaskUseCase _completeTaskUseCase;
+  final StartTaskUseCase _startTaskUseCase;
+  final EvaluateTaskUseCase _evaluateTaskUseCase;
 
   final RxBool isLoading = false.obs;
   final RxString selectedBaristaId = '2'.obs;
+  final Rx<DateTime> selectedDate = Rx<DateTime>(DateTime.now());
   final RxList<ResponsibilityDefinition> responsibilities = <ResponsibilityDefinition>[].obs;
   final RxInt taskRevision = 0.obs;
 
@@ -53,19 +65,23 @@ class StaffController extends GetxController {
     responsibilities.assignAll(list);
   }
 
-  List<StaffTaskView> tasksFor(String baristaId) {
+  void setSelectedDate(DateTime date) {
+    selectedDate.value = date;
+    taskRevision.value++;
+  }
+
+  List<StaffTaskView> tasksFor(String baristaId, {DateTime? date}) {
+    final targetDateStr = PersianDateHelper.toIsoDate(date ?? selectedDate.value);
     final result = <StaffTaskView>[];
-    for (final assignment in _repository.getAssignments(baristaId: baristaId)) {
-      final index = responsibilities.indexWhere((item) => item.id == assignment.responsibilityId);
-      if (index < 0) continue;
+    final assignments = _repository.getAssignments(baristaId: baristaId, workDate: targetDateStr);
+
+    for (final assignment in assignments) {
       result.add(StaffTaskView(
         assignment: assignment,
-        responsibility: responsibilities[index],
         completion: _repository.getCompletion(assignment.id),
         evaluation: _repository.getEvaluation(assignment.id),
       ));
     }
-    result.sort((a, b) => a.responsibility.displayOrder.compareTo(b.responsibility.displayOrder));
     return result;
   }
 
@@ -74,25 +90,30 @@ class StaffController extends GetxController {
   int overallScore(List<StaffTaskView> tasks) {
     final completed = tasks.where((task) => task.isCompleted).toList();
     if (completed.isEmpty) return 0;
+
     final total = completed.fold<int>(0, (sum, task) {
-      if (task.evaluation != null) return sum + task.evaluation!.effectiveScore;
-      final score = _calculator.calculate(
-        expectedMinutes: task.responsibility.expectedMinutes,
-        assignedAt: task.assignment.assignedAt,
-        completedAt: task.completion!.completedAt,
+      if (task.evaluation != null) return sum + task.evaluation!.finalScore;
+      final started = task.assignment.startedAt ?? task.assignment.assignedAt;
+      final completedAt = task.completion?.completedAt ?? task.assignment.completedAt ?? DateTime.now();
+      final suggested = _calculator.calculateSuggestedScore(
+        expectedMinutes: task.assignment.expectedMinutesSnapshot,
+        startedAt: started,
+        completedAt: completedAt,
       );
-      return sum + score;
+      return sum + suggested;
     });
+
     return (total / completed.length).round();
   }
 
-  DateTime captureCompletionTime() => DateTime.now();
-
-  bool isDelayedAt(StaffTaskView task, DateTime completedAt) => _calculator.isLate(
-        expectedMinutes: task.responsibility.expectedMinutes,
-        assignedAt: task.assignment.assignedAt,
-        completedAt: completedAt,
-      );
+  bool startTask(StaffTaskView task) {
+    if (task.isStarted || task.isCompleted) return false;
+    final now = DateTime.now();
+    _startTaskUseCase.execute(task.assignment.id, now);
+    taskRevision.value++;
+    responsibilities.refresh();
+    return true;
+  }
 
   bool completeTask(
     StaffTaskView task, {
@@ -104,7 +125,6 @@ class StaffController extends GetxController {
     }
     _completeTaskUseCase.execute(
       assignment: task.assignment,
-      responsibility: task.responsibility,
       completedAt: completedAt,
       explanation: explanation,
     );
@@ -113,17 +133,31 @@ class StaffController extends GetxController {
     return true;
   }
 
-  void setExplanation(String assignmentId, String explanation) {
-    _repository.setExplanation(assignmentId, explanation);
+  void evaluateTask(
+    String assignmentId, {
+    required int suggestedScore,
+    required int finalScore,
+    String? comment,
+    String? supervisorId,
+  }) {
+    _evaluateTaskUseCase.execute(
+      assignmentId: assignmentId,
+      suggestedScore: suggestedScore,
+      finalScore: finalScore,
+      comment: comment,
+      supervisorId: supervisorId,
+    );
+    taskRevision.value++;
     responsibilities.refresh();
   }
 
-  void review(String assignmentId, ReviewStatus status) {
-    _repository.reviewExplanation(assignmentId, status);
-    responsibilities.refresh();
-  }
-
-  void addResponsibility({required String title, required String description, required int expectedMinutes, required bool active, required int displayOrder}) {
+  void addResponsibility({
+    required String title,
+    required String description,
+    required int expectedMinutes,
+    required bool active,
+    required int displayOrder,
+  }) {
     final id = 'r${DateTime.now().millisecondsSinceEpoch}';
     _repository.addResponsibility(ResponsibilityDefinition(
       id: id,

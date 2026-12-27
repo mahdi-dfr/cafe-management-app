@@ -14,12 +14,19 @@ void main() {
     Get.reset();
     final repo = MockStaffRepository();
     final calculator = const PerformanceCalculator();
+    final startUseCase = StartTaskUseCase(repo);
     final completeUseCase = CompleteTaskUseCase(repo, calculator);
+    final evaluateUseCase = EvaluateTaskUseCase(repo);
 
     Get.put<StaffRepository>(repo);
     Get.put<PerformanceCalculator>(calculator);
+    Get.put<StartTaskUseCase>(startUseCase);
     Get.put<CompleteTaskUseCase>(completeUseCase);
-    Get.put<StaffController>(StaffController(repo, calculator, completeUseCase));
+    Get.put<EvaluateTaskUseCase>(evaluateUseCase);
+
+    Get.put<StaffController>(
+      StaffController(repo, calculator, completeUseCase, startUseCase, evaluateUseCase),
+    );
   });
 
   tearDown(() {

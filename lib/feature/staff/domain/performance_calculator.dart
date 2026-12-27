@@ -1,40 +1,33 @@
-typedef PerformanceScoreFormula = int Function(int expectedMilliseconds, int actualMilliseconds);
-
-int proportionalPerformanceScore(int expectedMilliseconds, int actualMilliseconds) =>
-    (10 * expectedMilliseconds / actualMilliseconds).floor();
-
 class PerformanceCalculator {
-  const PerformanceCalculator({this.overrunFormula = proportionalPerformanceScore});
+  const PerformanceCalculator();
 
-  final PerformanceScoreFormula overrunFormula;
-
-  bool isLate({
+  bool isOverdue({
     required int expectedMinutes,
-    required DateTime assignedAt,
+    required DateTime startedAt,
     required DateTime completedAt,
   }) {
-    if (!completedAt.isAfter(assignedAt)) return false;
+    if (!completedAt.isAfter(startedAt)) return false;
     final allowedDuration = Duration(minutes: expectedMinutes < 0 ? 0 : expectedMinutes);
-    return completedAt.difference(assignedAt) > allowedDuration;
+    return completedAt.difference(startedAt) > allowedDuration;
   }
 
-  int calculate({
+  /// Calculates a suggested score (1 to 10) based on expected vs actual completion duration.
+  /// Tasks completed within or before expected duration receive 10.
+  /// Longer durations reduce the score proportionally down to a minimum of 1.
+  int calculateSuggestedScore({
     required int expectedMinutes,
-    required DateTime assignedAt,
+    required DateTime startedAt,
     required DateTime completedAt,
   }) {
-    final actualDuration = completedAt.difference(assignedAt);
-    if (actualDuration.isNegative) return 1;
-    if (expectedMinutes < 0) return 1;
-    if (expectedMinutes == 0) return actualDuration == Duration.zero ? 10 : 1;
+    final actualDuration = completedAt.difference(startedAt);
+    if (actualDuration.isNegative) return 10;
+    if (expectedMinutes <= 0) return 10;
 
-    final expectedDuration = Duration(minutes: expectedMinutes);
-    if (actualDuration <= expectedDuration) return 10;
+    final actualMinutes = actualDuration.inMinutes;
+    if (actualMinutes <= expectedMinutes) return 10;
 
-    final proportionalScore = overrunFormula(
-      expectedDuration.inMilliseconds,
-      actualDuration.inMilliseconds,
-    );
-    return proportionalScore.clamp(1, 10).toInt();
+    final ratio = expectedMinutes / (actualMinutes == 0 ? 1 : actualMinutes);
+    final score = (10 * ratio).round();
+    return score.clamp(1, 10);
   }
 }

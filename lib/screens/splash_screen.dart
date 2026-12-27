@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:cafe_app/core/resource/route_management.dart';
+import 'package:cafe_app/feature/profile/domain/entities/user_entity.dart';
+import 'package:cafe_app/feature/profile/presenation/controller/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -23,8 +25,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late Animation<double> _logoScale;
   late Animation<double> _logoGlow;
 
-  // final String _fullText = "Caffe And Friends\nAre The Perfect Blend";
-
   @override
   void initState() {
     super.initState();
@@ -34,11 +34,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   }
 
   void _setupAnimations() {
-    // Fade in background
     _fadeController = AnimationController(vsync: this, duration: const Duration(seconds: 2));
     _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeIn);
 
-    // Logo bounce + glow
     _logoController = AnimationController(vsync: this, duration: const Duration(seconds: 2));
     _logoScale = Tween<double>(
       begin: 0.7,
@@ -55,29 +53,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     await Future.delayed(const Duration(milliseconds: 400));
     _logoController.forward();
     await Future.delayed(const Duration(milliseconds: 800));
-    // _animateText();
-    await Future.delayed(const Duration(seconds: 2));
-    _navigateToHome();
+    await Future.delayed(const Duration(seconds: 1));
+    await _navigateToHome();
   }
 
-  /// text animation
-  // void _animateText() {
-  //   int index = 0;
-  //   Timer.periodic(const Duration(milliseconds: 50), (timer) {
-  //     if (index < _fullText.length) {
-  //       setState(() {
-  //         _visibleText += _fullText[index];
-  //       });
-  //       index++;
-  //     } else {
-  //       timer.cancel();
-  //
-  //       Future.delayed(const Duration(microseconds: 10), _navigateToHome);
-  //     }
-  //   });
-  // }
-
-  void _navigateToHome() {
+  Future<void> _navigateToHome() async {
+    if (Get.isRegistered<AuthController>()) {
+      final authController = Get.find<AuthController>();
+      final isAuthenticated = await authController.initSession();
+      if (isAuthenticated) {
+        if (authController.currentUser.value?.role == UserRole.platformAdmin) {
+          Get.offAllNamed(RouteManagement.accessDenied);
+        } else {
+          Get.offAllNamed(RouteManagement.mainNavigation);
+        }
+        return;
+      }
+    }
     Get.offAllNamed(RouteManagement.login);
   }
 
